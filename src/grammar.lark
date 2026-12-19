@@ -1,0 +1,38 @@
+// Грамматика учебного конфигурационного языка (вариант 12)
+// Вход: файл, Выход: XML в stdout
+// Комментарии: :: однострочные
+// Числа: -?(\d+|\d+\.\d*|\.\d+)([eE][-+]?\d+)?
+// Словари: table( имя=> значение, ... )
+// Имена: [_a-zA-Z]+
+// Значения: Числа, Строки ('...'), Словари
+// Константы: имя= значение, использование @{имя}
+
+start: (statement)*
+
+statement: const_def
+         | dict_def
+         | COMMENT
+
+const_def: NAME "=" value
+
+dict_def: "table" "(" dict_body ")"
+
+dict_body: dict_entry ("," dict_entry)*
+         |
+
+dict_entry: NAME "=>" value
+
+value: NUMBER
+     | STRING
+     | dict_def
+     | const_ref
+
+const_ref: "@{" NAME "}"
+
+NUMBER: /-?(\d+\.\d*|\.\d+|\d+)([eE][-+]?\d+)?/
+STRING: /'[^']*'/
+NAME: /[_a-zA-Z]+/
+
+COMMENT: /::[^\n]*/
+
+%ignore /\s+/
