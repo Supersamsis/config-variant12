@@ -10,8 +10,8 @@ from parser import parse_file  # noqa: E402
 
 @pytest.fixture
 def write_tmp_file(tmp_path):
-    """Фикстура для создания временного файла с конфигом."""
-    def _write(content: str) -> Path:
+    """Фикстура: пишет конфиг во временный файл."""
+    def _write(content):
         file = tmp_path / "test.cfg"
         file.write_text(content, encoding="utf-8")
         return file
@@ -19,7 +19,7 @@ def write_tmp_file(tmp_path):
 
 
 def test_numbers(write_tmp_file):
-    """Тест парсинга чисел: целые, дробные, экспоненциальные."""
+    """Тест чисел: целые, дробные, экспоненциальные."""
     content = (
         "table( "
         "int_val=> 42, "
@@ -36,7 +36,7 @@ def test_numbers(write_tmp_file):
 
 
 def test_strings(write_tmp_file):
-    """Тест парсинга строк в одинарных кавычках."""
+    """Тест строк в одинарных кавычках."""
     content = "table( msg=> 'Hello World' )"
     xml = parse_file(write_tmp_file(content))
     assert "Hello World" in xml
@@ -44,31 +44,38 @@ def test_strings(write_tmp_file):
 
 def test_nested_dicts(write_tmp_file):
     """Тест вложенных словарей (table)."""
-    content = """
-    table(
-        db=> table( host=> 'localhost', port=> 5432 ),
-        app=> table( name=> 'my_app' )
+    content = (
+        "table( "
+        "db=> table( host=> 'localhost', port=> 5432 ), "
+        "app=> table( name=> 'my_app' ) "
+        ")"
     )
-    """
     xml = parse_file(write_tmp_file(content))
     assert "<entry key='db'>" in xml
     assert "<entry key='host'>" in xml
 
 
 def test_constants(write_tmp_file):
-    """Тест объявления и использования констант (@{name})."""
-    content = """
-    max_conn= 100
-    table( db=> table( max=> @{max_conn} ) )
-    """
+    """Тест вычисления констант @{name} в значение."""
+    content = (
+        "max_conn= 100\n"
+        "table( db=> table( max=> @{max_conn} ) )"
+    )
     xml = parse_file(write_tmp_file(content))
     assert "<const name='max_conn'>100</const>" in xml
-    assert "<ref name='max_conn'/>" in xml
+    assert "<entry key='max'>100</entry>" in xml
 
 
 def test_comments(write_tmp_file):
-    """Тест игнорирования однострочных комментариев (::)."""
-    content = ":: Это комментарий\ntable( key=> 'value' )"
+    """Тест игнорирования комментариев (::)."""
+    content = ":: комментарий\ntable( key=> 'value' )"
     xml = parse_file(write_tmp_file(content))
     assert "комментарий" not in xml
     assert "value" in xml
+
+
+def test_syntax_error(write_tmp_file):
+    """Тест выявления синтаксической ошибки."""
+    content = "table( key=> )"
+    with pytest.raises(Exception):
+        parse_file(write_tmp_file(content))
